@@ -62,7 +62,7 @@ document.getElementById("signup-form").addEventListener("submit", async (e) => {
   const data = Object.fromEntries(new FormData(e.target));
   msg("signup-msg", "Creating account…");
   try {
-    const res = await fetch("/api/v1/users/users", {
+    const res = await fetch("/api/v1/users/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),

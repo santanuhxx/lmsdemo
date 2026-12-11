@@ -7,6 +7,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 BACKEND = os.environ.get("BACKEND_URL", "http://localhost:8000").rstrip("/")
@@ -34,19 +35,34 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
             data = self.rfile.read(length) if length else None
+            headers = {"Content-Type": self.headers.get("Content-Type", "application/json")}
+            if self.headers.get("Cookie"):
+                headers["Cookie"] = self.headers["Cookie"]
             req = urllib.request.Request(
-                BACKEND + self.path, data=data, method=self.command,
-                headers={"Content-Type": self.headers.get("Content-Type", "application/json")},
+                BACKEND + self.path, data=data, method=self.command, headers=headers,
             )
             with urllib.request.urlopen(req, timeout=10) as r:
                 body, status, ctype = r.read(), r.status, r.headers.get("Content-Type")
+                set_cookie = r.headers.get("Set-Cookie")
         except urllib.error.HTTPError as e:
             body, status, ctype = e.read(), e.code, e.headers.get("Content-Type")
+            set_cookie = e.headers.get("Set-Cookie")
         except Exception as e:
             body, status, ctype = f'{{"detail":"Backend unreachable: {e}"}}'.encode(), 502, "application/json"
+            set_cookie = None
         self.send_response(status)
         self.send_header("Content-Type", ctype or "application/json")
         self.send_header("Content-Length", str(len(body)))
+        if set_cookie:
+            # Forward the backend's session cookie, minus the "Secure" flag:
+            # the browser reaches this proxy over plain http, and a Secure
+            # cookie would be dropped. The cookie stays HttpOnly.
+            cookie = SimpleCookie()
+            cookie.load(set_cookie)
+            for morsel in cookie.values():
+                morsel["secure"] = None
+                rendered = morsel.output(header="").strip()
+                self.send_header("Set-Cookie", rendered)
         self.end_headers()
         self.wfile.write(body)
 

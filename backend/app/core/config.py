@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
     DATABASE_URL: str
     SQL_ECHO: bool = True
+    APP_COOKIE_SECURE: bool = True
 
 @lru_cache
 def get_settings() -> Settings:

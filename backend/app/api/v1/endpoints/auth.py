@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, Cookie
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
+from app.core.config import get_settings
 from app.core.security import verify_password
 from app.db.session import get_session
 from app.models.user import User
@@ -12,6 +13,7 @@ from app.schemas.user import LoginRequest, UserRead
 
 router = APIRouter()
 
+COOKIE_SECURE = get_settings().APP_COOKIE_SECURE
 AUTH_SESSIONS = {}
 
 
@@ -49,14 +51,15 @@ async def login(
         "expires_at": time.time() + 1800
     }
 
-    # Send session ID to browser
+    # Send session ID to browser.
+    # "secure" follows APP_COOKIE_SECURE (default on; the local dev proxy is plain http).
     response.set_cookie(
         key="session_id",
         value=session_id,
         httponly=True,
         max_age=1800,
         samesite="lax",
-        secure=True
+        secure=COOKIE_SECURE
     )
 
     return user
